@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neo-Synth Pro Master</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon: #00ffcc; --bg: #0d0d0d; --card-bg: #1a1a1a; --shadow-dark: #000; --shadow-light: #2a2a2a; }
+        
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 1000; display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; transition: opacity 0.6s ease;
+        }
+        .neon-logo {
+            font-size: 2.8rem; font-weight: 700; color: var(--neon);
+            text-shadow: 0 0 15px var(--neon); animation: flicker 1.5s infinite alternate;
+            margin-bottom: 30px; font-family: 'Orbitron'; letter-spacing: 5px;
+        }
+        .start-btn {
+            background: transparent; border: 2px solid var(--neon); color: var(--neon);
+            padding: 15px 40px; font-family: 'Orbitron'; cursor: pointer;
+            box-shadow: 0 0 15px var(--neon); border-radius: 8px; font-weight: bold;
+        }
+
+        @keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: white; font-family: 'Orbitron', sans-serif; overflow: hidden; display: flex; justify-content: center; }
+        .main-container { width: 95%; max-width: 950px; height: 100vh; display: flex; flex-direction: column; padding: 15px; box-sizing: border-box; }
+        
+        .viz-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .canvas-box { background: #000; border-radius: 15px; border: 1px solid #222; position: relative; height: 180px; overflow: hidden; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .label-v { position: absolute; top: 10px; left: 12px; font-size: 8px; color: var(--neon); opacity: 0.5; letter-spacing: 2px; z-index: 5; }
+
+        .ui-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 8px; box-shadow: 4px 4px 10px var(--shadow-dark), -2px -2px 8px var(--shadow-light); display: flex; flex-direction: column; align-items: center; border: 1px solid #222; }
+        
+        .knob { width: 40px; height: 40px; border-radius: 50%; background: var(--card-bg); box-shadow: 4px 4px 8px #000, -2px -2px 6px #333; position: relative; cursor: ns-resize; touch-action: none; margin: 5px; }
+        .knob::after { content: ''; position: absolute; top: 4px; left: 50%; width: 3px; height: 10px; background: var(--neon); transform: translateX(-50%); box-shadow: 0 0 8px var(--neon); border-radius: 10px; }
+        .knob-val { font-size: 9px; color: var(--neon); font-weight: 700; text-align: center; }
+
+        #h-list { flex-grow: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; padding: 5px; margin-bottom: 10px; }
+        .h-item { background: #151515; padding: 8px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 9px; border: 1px solid #222; }
+
+        .kb-container { height: 130px; display: flex; gap: 4px; margin-top: auto; padding-bottom: 15px; position: relative; }
+        .key { flex: 1; background: linear-gradient(to bottom, #fff 0%, #bbb 100%); border-radius: 0 0 6px 6px; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; color: #333; font-size: 0.65rem; font-weight: bold; transition: 0.1s; box-shadow: 0 4px 0 #888; position: relative; z-index: 1; }
+        .key.black { background: linear-gradient(to bottom, #333 0%, #000 100%); color: white; height: 60%; margin: 0 -3.2%; z-index: 2; border: none; box-shadow: 0 4px 0 #000; border-radius: 0 0 4px 4px; }
+        .key.active { background: var(--neon) !important; box-shadow: 0 0 25px var(--neon); transform: translateY(4px); color: black; }
+        
+        select { background: #000; color: var(--neon); border: 1px solid #333; font-family: 'Orbitron'; font-size: 9px; }
+        input[type="range"] { accent-color: var(--neon); cursor: pointer; width: 50px; }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="neon-logo">NEO-SYNTH</div>
+        <button class="start-btn" onclick="startApp()">BOOT ENGINE</button>
+    </div>
+
+    <div class="main-container">
+        <div class="viz-container">
+            <div class="canvas-box"><span class="label-v">Waveform</span><canvas id="osc"></canvas></div>
+            <div class="canvas-box"><span class="label-v">Spectrum</span><canvas id="freq"></canvas></div>
+        </div>
+
+        <div class="ui-grid">
+            <div class="card">
+                <label style="font-size: 7px; opacity: 0.5;">VOLUME</label>
+                <div class="knob" id="k-vol" data-min="0" data-max="0.5" data-val="0.2"></div>
+                <div class="knob-val" id="v-vol">20%</div>
+            </div>
+            <div class="card">
+                <label style="font-size: 7px; opacity: 0.5;">OCTAVE</label>
+                <div class="knob" id="k-oct" data-min="1" data-max="6" data-val="3"></div>
+                <div class="knob-val" id="v-oct">3</div>
+            </div>
+            <div class="card">
+                <label style="font-size: 7px; opacity: 0.5;">HARMONICS</label>
+                <div class="knob" id="k-harm" data-min="1" data-max="10" data-val="4"></div>
+                <div class="knob-val" id="v-harm">4</div>
+            </div>
+            <div class="card" style="border: 1px solid var(--neon);">
+                <label style="font-size: 7px; color: var(--neon);">LPF CUTOFF</label>
+                <div class="knob" id="k-lpf" data-min="20" data-max="20000" data-val="20000"></div>
+                <div class="knob-val" id="v-lpf">20.0 kHz</div>
+            </div>
+        </div>
+
+        <div id="h-list"></div>
+        <div class="kb-container" id="kb"></div>
+    </div>
+
+<script>
+    let audioCtx, masterGain, lpfNode, analyzer;
+    let activeNotes = new Map();
+    let activeKnob = null;
+    let startY, startVal;
+
+    const noteConfig = [
+        { name: 'C', freq: 261.63, isBlack: false, key: 'a' },
+        { name: 'C#', freq: 277.18, isBlack: true, key: 'w' },
+        { name: 'D', freq: 293.66, isBlack: false, key: 's' },
+        { name: 'D#', freq: 311.13, isBlack: true, key: 'e' },
+        { name: 'E', freq: 329.63, isBlack: false, key: 'd' },
+        { name: 'F', freq: 349.23, isBlack: false, key: 'f' },
+        { name: 'F#', freq: 369.99, isBlack: true, key: 't' },
+        { name: 'G', freq: 392.00, isBlack: false, key: 'g' },
+        { name: 'G#', freq: 415.30, isBlack: true, key: 'y' },
+        { name: 'A', freq: 440.00, isBlack: false, key: 'h' },
+        { name: 'A#', freq: 466.16, isBlack: true, key: 'u' },
+        { name: 'B', freq: 493.88, isBlack: false, key: 'j' }
+    ];
+
+    function startApp() {
+        initAudio();
+        document.getElementById('loader').style.opacity = '0';
+        setTimeout(() => document.getElementById('loader').style.display = 'none', 600);
+    }
+
+    function initAudio() {
+        if (audioCtx) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        lpfNode = audioCtx.createBiquadFilter();
+        lpfNode.type = 'lowpass';
+        lpfNode.frequency.value = 20000;
+        analyzer = audioCtx.createAnalyser();
+        analyzer.fftSize = 2048;
+
+        masterGain.connect(lpfNode);
+        lpfNode.connect(analyzer);
+        analyzer.connect(audioCtx.destination);
+        draw();
+    }
+
+    // Dibujar teclado
+    const kb = document.getElementById('kb');
+    noteConfig.forEach(note => {
+        const div = document.createElement('div');
+        div.className = `key ${note.isBlack ? 'black' : ''}`;
+        div.id = `key-${note.key}`;
+        div.innerHTML = `<span>${note.key.toUpperCase()}</span>`;
+        div.onmousedown = div.ontouchstart = (e) => { e.preventDefault(); playNote(note); };
+        div.onmouseup = div.onmouseleave = div.ontouchend = () => stopNote(note);
+        kb.appendChild(div);
+    });
+
+    // Control de perillas
+    function updateKnobUI(knob, val) {
+        const type = knob.id.split('-')[1];
+        const min = parseFloat(knob.dataset.min), max = parseFloat(knob.dataset.max);
+        const rot = ((val - min) / (max - min)) * 270 - 135;
+        knob.style.transform = `rotate(${rot}deg)`;
+
+        if(type === 'lpf') {
+            if(lpfNode) lpfNode.frequency.setTargetAtTime(val, audioCtx.currentTime, 0.05);
+            document.getElementById(`v-lpf`).innerText = val >= 1000 ? (val/1000).toFixed(1) + ' kHz' : Math.round(val) + ' Hz';
+        } else {
+            document.getElementById(`v-${type}`).innerText = type === 'vol' ? Math.round(val * 200) + '%' : val;
+        }
+        if(type === 'harm') buildHarmonics();
+    }
+
+    document.querySelectorAll('.knob').forEach(knob => {
+        updateKnobUI(knob, parseFloat(knob.dataset.val));
+        knob.onmousedown = knob.ontouchstart = (e) => {
+            activeKnob = knob; 
+            startY = e.touches ? e.touches[0].clientY : e.clientY;
+            startVal = parseFloat(knob.dataset.val);
+            e.preventDefault();
+        };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if(!activeKnob) return;
+        const delta = (startY - e.clientY) / 150;
+        const min = parseFloat(activeKnob.dataset.min), max = parseFloat(activeKnob.dataset.max);
+        let v = activeKnob.id === 'k-lpf' ? Math.max(min, Math.min(max, startVal + delta * max)) : Math.max(min, Math.min(max, startVal + delta * (max - min)));
+        if(activeKnob.id !== 'k-vol' && activeKnob.id !== 'k-lpf') v = Math.round(v);
+        activeKnob.dataset.val = v;
+        updateKnobUI(activeKnob, v);
+    });
+    window.addEventListener('mouseup', () => activeKnob = null);
+
+    function buildHarmonics() {
+        const count = document.getElementById('k-harm').dataset.val;
+        const list = document.getElementById('h-list');
+        list.innerHTML = '';
+        for(let i=1; i<=count; i++) {
+            list.innerHTML += `<div class="h-item"><span>H.${i}</span><input type="checkbox" id="on-${i}" checked><select id="w-${i}"><option value="sine">SINE</option><option value="square">SQR</option><option value="sawtooth">SAW</option></select><input type="range" id="v-${i}" min="0" max="1" step="0.1" value="${(1/i).toFixed(2)}"></div>`;
+        }
+    }
+
+    // Motor de Audio
+    function playNote(note) {
+        if(!audioCtx || activeNotes.has(note.freq)) return;
+        const oct = document.getElementById('k-oct').dataset.val - 3;
+        const freq = note.freq * Math.pow(2, oct);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(parseFloat(document.getElementById('k-vol').dataset.val), audioCtx.currentTime + 0.02);
+        
+        const oscillators = [];
+        const hCount = document.getElementById('k-harm').dataset.val;
+        for(let i=1; i<=hCount; i++) {
+            if(document.getElementById(`on-${i}`).checked) {
+                const osc = audioCtx.createOscillator();
+                const hG = audioCtx.createGain();
+                osc.type = document.getElementById(`w-${i}`).value;
+                osc.frequency.value = freq * i;
+                hG.gain.value = document.getElementById(`v-${i}`).value;
+                osc.connect(hG).connect(gain);
+                osc.start();
+                oscillators.push(osc);
+            }
+        }
+        gain.connect(masterGain);
+        activeNotes.set(note.freq, { oscillators, gain, key: note.key });
+        document.getElementById(`key-${note.key}`).classList.add('active');
+    }
+
+    function stopNote(note) {
+        if(activeNotes.has(note.freq)) {
+            const data = activeNotes.get(note.freq);
+            data.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+            setTimeout(() => {
+                data.oscillators.forEach(o => { try{o.stop(); o.disconnect();}catch(e){} });
+                data.gain.disconnect();
+                activeNotes.delete(note.freq);
+            }, 100);
+            document.getElementById(`key-${data.key}`).classList.remove('active');
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        const n = noteConfig.find(nc => nc.key === e.key.toLowerCase());
+        if(n && !e.repeat) playNote(n);
+    });
+    window.addEventListener('keyup', (e) => {
+        const n = noteConfig.find(nc => nc.key === e.key.toLowerCase());
+        if(n) stopNote(n);
+    });
+
+    // VISUALIZADOR CON SALTO (BOUNCE)
+    function draw() {
+        const oCanvas = document.getElementById('osc'), fCanvas = document.getElementById('freq');
+        const oCtx = oCanvas.getContext('2d'), fCtx = fCanvas.getContext('2d');
+        const buffer = analyzer.frequencyBinCount;
+        const tD = new Uint8Array(buffer), fD = new Uint8Array(buffer);
+
+        function render() {
+            requestAnimationFrame(render);
+            oCanvas.width = oCanvas.offsetWidth; oCanvas.height = oCanvas.offsetHeight;
+            fCanvas.width = fCanvas.offsetWidth; fCanvas.height = fCanvas.offsetHeight;
+            analyzer.getByteTimeDomainData(tD); analyzer.getByteFrequencyData(fD);
+            
+            // OSC
+            oCtx.fillStyle = '#000'; oCtx.fillRect(0,0,oCanvas.width,oCanvas.height);
+            oCtx.strokeStyle = '#00ffcc'; oCtx.lineWidth = 2; oCtx.beginPath();
+            let sw = oCanvas.width/buffer;
+            for(let i=0; i<buffer; i++){
+                let y = (tD[i]/255)*oCanvas.height;
+                if(i===0) oCtx.moveTo(i*sw,y); else oCtx.lineTo(i*sw,y);
+            }
+            oCtx.stroke();
+
+            // FREQ + BOUNCE
+            fCtx.fillStyle = '#000'; fCtx.fillRect(0,0,fCanvas.width,fCanvas.height);
+            const mB = 50; 
+            fCtx.fillStyle = '#0a0a0a'; fCtx.fillRect(0, fCanvas.height-mB, fCanvas.width, mB);
+            
+            let bw = (fCanvas.width/buffer)*2.5;
+            for(let i=0; i<buffer; i++){
+                let bh = (fD[i]/255) * (fCanvas.height-mB-10);
+                fCtx.fillStyle = `hsl(${170+(fD[i]/2)},100%,50%)`;
+                fCtx.fillRect(i*(bw+1), fCanvas.height-mB-bh, bw, bh);
+            }
+
+            // Marcadores saltarines
+            const markers = [100, 250, 500, 1000, 2500, 5000, 10000];
+            markers.forEach(hz => {
+                let idx = Math.floor(hz * buffer / (audioCtx.sampleRate/2));
+                let x = idx * (bw+1);
+                let energy = fD[idx]/255;
+                let bounce = energy * 18; // El salto real
+
+                if(x < fCanvas.width) {
+                    fCtx.save();
+                    fCtx.translate(x, fCanvas.height - 20 - bounce);
+                    fCtx.fillStyle = energy > 0.4 ? '#fff' : '#00ffcc';
+                    fCtx.shadowBlur = energy * 15; fCtx.shadowColor = '#00ffcc';
+                    fCtx.font = `bold ${9 + energy*6}px Orbitron`;
+                    fCtx.textAlign = "center";
+                    fCtx.fillText(hz>=1000 ? (hz/1000)+'k' : hz, 0, 0);
+                    fCtx.restore();
+                }
+            });
+            fCtx.fillStyle = '#00ffcc'; fCtx.fillRect(0, fCanvas.height-mB, fCanvas.width, 1);
+        }
+        render();
+    }
+    buildHarmonics();
+</script>
+</body>
+</html>
